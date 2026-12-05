@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -22,6 +23,8 @@ from app.services.tender_analyzer import (
     TenderAnalysisError,
     _excerpt_matches_page,
 )
+
+logger = logging.getLogger("clauseguard.evidence_analyzer")
 
 EvidenceChunkRunner = Callable[[str, str, int], Any]
 
@@ -71,6 +74,16 @@ def _default_evidence_runner(
         )
     except genai_errors.APIError as exc:
         code = getattr(exc, "code", None)
+        rpc_status = getattr(exc, "status", None)
+        raw_message = getattr(exc, "message", None) or str(exc)
+        logger.error(
+            "Gemini APIError during evidence analysis | model=%s | exception=%s | code=%s | status=%s | message=%s",
+            model,
+            type(exc).__name__,
+            code,
+            rpc_status,
+            str(raw_message)[:300],
+        )
         msg = str(exc).lower()
         if code in (401, 403) or "api_key" in msg or "permission" in msg:
             raise GeminiAuthError() from exc
